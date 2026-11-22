@@ -7,8 +7,34 @@
 //  4) `cacheStats` conta as malhas e o peso estimado bate o teto da casa.
 // Uso: npm run dev + node qa/probe-memory-oom.mjs [saidaDir]
 import { chromium } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+
+// antes de abrir o browser: cada GLB da linha TEM de declarar KHR_texture_-
+// basisu (a varredura byte-a-byte que o teste unitário não pode fazer — o
+// tsconfig do jogo é DOM puro). Se alguém commitar PNG cru de volta, a sonda
+// para aqui com o dedo em riste.
+{
+  const files = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.glb')) files.push(p);
+    }
+  };
+  walk('src/models');
+  const cru = files.filter((f) => {
+    const buf = readFileSync(f);
+    const jsonLen = buf.readUInt32LE(12);
+    return !buf.toString('utf8', 20, 20 + jsonLen).includes('KHR_texture_basisu');
+  });
+  if (files.length < 30 || cru.length) {
+    console.error(`GLBs sem KTX2: ${cru.length}/${files.length}`, cru.slice(0, 5));
+    process.exit(1);
+  }
+  console.log(`GLBs: ${files.length} com KHR_texture_basisu ✓`);
+}
 
 const OUT = process.argv[2] ?? '/tmp/opencode/shots-memory';
 mkdirSync(OUT, { recursive: true });

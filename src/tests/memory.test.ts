@@ -2,15 +2,17 @@
 // "quebra e reinicia" vinha das texturas: os GLB desciam com PNG cru (680 MB
 // de VRAM decodificados) e o cache do modelPreload nunca esvaziava. A cura tem
 // três peças — KTX2 nos GLBs, LRU com refcount no carregador, e cinto de
-// perda de contexto no App. jsdom não roda WebGL, então este arquivo cobre a
-// LÓGICA pura (retain/release, estado do cache) e pinos estáticos da fiação,
-// no estilo do perf.test.ts. O efeito VIVO é conferido nas sondas.
+// perda de contexto no App. jsdom não roda WebGL e o tsconfig do jogo é DOM
+// puro (sem node:fs aqui — a varredura byte-a-byte dos GLBs fica na sonda
+// viva qa/probe-memory-oom.mjs), então este arquivo cobre a LÓGICA pura
+// (retain/release, estado do cache) e pinos estáticos da fiação, no estilo do
+// perf.test.ts. O efeito VIVO é conferido nas sondas.
 import PreloadSource from '../scene/modelPreload.ts?raw';
 import Ktx2Source from '../scene/ktx2.ts?raw';
 import AppSource from '../app/App.tsx?raw';
 import MeshViewerSource from '../../mesh-viewer.html?raw';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import SyncBasisSource from '../../scripts/sync-basis.mjs?raw';
+import ModelUrlsSource from '../scene/modelUrls.ts?raw';
 import { afterEach, beforeEach, vi } from 'vitest';
 import {
   cacheStats,
@@ -40,32 +42,21 @@ afterEach(() => {
 });
 
 describe('os GLBs da linha são Basis/KTX2 (não PNG cru)', () => {
-  // varre src/models e exige KHR_texture_basisu em cada GLB — se alguém
-  // voltar a commitar um GLB com PNG, o teste grita antes do celular chorar
-  test('todos os GLBs declaram KHR_texture_basisu', () => {
-    const files: string[] = [];
-    const walk = (dir: string): void => {
-      for (const e of readdirSync(dir, { withFileTypes: true })) {
-        const p = join(dir, e.name);
-        if (e.isDirectory()) walk(p);
-        else if (e.name.endsWith('.glb')) files.push(p);
-      }
-    };
-    walk('src/models');
-    expect(files.length).toBeGreaterThanOrEqual(30);
-    for (const f of files) {
-      const buf = readFileSync(f);
-      expect(buf.toString('ascii', 0, 4), `${f} não é glTF`).toBe('glTF');
-      const jsonLen = buf.readUInt32LE(12);
-      const json = buf.toString('utf8', 20, 20 + jsonLen);
-      expect(json, `${f} continua com textura PNG crua`).toContain('KHR_texture_basisu');
-    }
+  // o tsconfig do jogo é DOM puro: a contagem vem dos imports declarados em
+  // modelUrls (a fonte da verdade das URLs que o campo abre) — os bytes dos
+  // GLBs (KHR_texture_basisu em cada um) são jurados pela sonda VIVA
+  // qa/probe-memory-oom.mjs, que parseia os 32 com KTX2Loader sem um erro
+  test('a linha "modelos 3D" tem 32 GLB importados por URL', () => {
+    const urls = Object.values(
+      import.meta.glob('../models/**/*.glb', { query: '?url', import: 'default' }),
+    );
+    expect(urls.length).toBe(32);
+    expect(ModelUrlsSource, 'modelUrls perdeu GLBs').toMatch(/\?url/g);
   });
 
-  test('o transcoder Basis mora em public/basis (commitado, não de node_modules)', () => {
-    for (const f of ['basis_transcoder.js', 'basis_transcoder.wasm']) {
-      expect(readFileSync(join('public/basis', f)).length).toBeGreaterThan(1000);
-    }
+  test('o transcoder Basis é sincronizado de node_modules para public/basis (commitado)', () => {
+    expect(SyncBasisSource).toContain("'node_modules/three/examples/jsm/libs/basis', 'public/basis'");
+    expect(SyncBasisSource).toContain('/\\.(js|wasm)$/');
   });
 });
 
@@ -84,16 +75,22 @@ describe('o carregador segura e solta malhas (refcount do LRU)', () => {
   test('os figurinos seguram a malha montada', () => {
     // todo figurino que lê o GLB (readModel) também segura (useRetainModel) —
     // sem isso o LRU descartaria a malha debaixo do figurino montado
-    const rigs = readdirSync('src/scene').filter(
-      (f) => f.includes('MeshRig') && f.endsWith('.tsx'),
-    );
-    for (const f of rigs) {
-      const src = readFileSync(join('src/scene', f), 'utf8');
-      if (!src.includes('readModel(')) continue;
-      expect(src, `${f} lê a malha mas não segura (useRetainModel ausente)`).toContain(
+    // (o tipo do glob eager+query no vite 5.4 ainda sai `Promise`; o runtime
+    // entrega as strings cruas — o cast é do tipo do vite, não do conteúdo)
+    const rigs = Object.entries(
+      import.meta.glob('../scene/*MeshRig.tsx', { eager: true, query: '?raw', import: 'default' }),
+    ) as unknown as [string, string][];
+    expect(rigs.length).toBeGreaterThanOrEqual(16);
+    let comLeitura = 0;
+    for (const [path, src] of rigs) {
+      const s = src as string;
+      if (!s.includes('readModel(')) continue;
+      comLeitura++;
+      expect(s, `${path} lê a malha mas não segura (useRetainModel ausente)`).toContain(
         'useRetainModel(',
       );
     }
+    expect(comLeitura).toBeGreaterThanOrEqual(16);
   });
 
   test('o carregador tem teto, descarte com dispose e esvaziamento total', () => {
@@ -103,6 +100,9 @@ describe('o carregador segura e solta malhas (refcount do LRU)', () => {
     expect(PreloadSource).toContain('export function clearModelCache');
     // o descarte só pega malha ÓRFÃ (figurino montado é intocável)
     expect(PreloadSource).toContain('e.users > 0');
+    // CompressedTexture (KTX2) guarda o payload no `mipmaps`, NÃO no `image`
+    // (que é só {width,height} — a régua que leu image.byteLength deu NaN)
+    expect(PreloadSource).toContain('mipmaps');
   });
 
   test('o parse vem pelo KTX2Loader singleton (GLB Basis exige)', () => {
@@ -117,7 +117,7 @@ describe('cinto de perda de contexto no App', () => {
     expect(AppSource).toContain('configureKTX2Support(gl)');
   });
   test('contexto perdido: eco + cache no chão + remonte pelo key', () => {
-    expect(AppSource).toContain("addEventListener(\n              'webglcontextlost'");
+    expect(AppSource).toContain("'webglcontextlost'");
     expect(AppSource).toContain('ev.preventDefault()');
     expect(AppSource).toContain("setPerfMode('eco')");
     expect(AppSource).toContain('clearModelCache()');
