@@ -11,7 +11,7 @@ import type { MonsterLevel } from '../game/types';
 import { circleTexture, weldDispNormals } from './assets';
 import { NOISE_GLSL } from './flameShaders';
 import { makeStarburstGeo, makeSparkGeo, SPARK_FRAG } from './LightningRig';
-import { readModel } from './modelPreload';
+import { readModel, useRetainModel } from './modelPreload';
 import { SummonReveal, SummonSigil } from './SummonFX';
 import {
   attackPose,
@@ -225,6 +225,7 @@ export function PlasmaRig(props: PlasmaRigProps) {
 /** malha pura da forma — suspensa pelo `readModel` (o dispatcher amarra o Suspense) */
 function PlasmaMeshRig({ seed, unitId, embers, emberScale = 1, demoAttackSeq }: PlasmaRigProps) {
   const { scene } = readModel(PLASMA_URL);
+  useRetainModel(PLASMA_URL); // segura a malha no orçamento LRU enquanto o figurino está montado
 
   const src = useMemo(() => {
     const meshes: THREE.Mesh[] = [];

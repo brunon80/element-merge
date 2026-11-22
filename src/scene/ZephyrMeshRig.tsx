@@ -17,7 +17,7 @@ import {
   type WindRigProps,
 } from './WindRig';
 import { WIND_FRAG } from './windShaders';
-import { readModel } from './modelPreload';
+import { readModel, useRetainModel } from './modelPreload';
 import { SummonReveal, SummonSigil } from './SummonFX';
 
 /**
@@ -392,6 +392,7 @@ function WindMeshRig({
 }: WindRigProps) {
   const url = windUrlFor(level);
   const { scene } = readModel(url);
+  useRetainModel(url); // segura a malha no orçamento LRU enquanto o figurino está montado
 
   // a malha + a textura da fonte (o geometry é COMPARTILHADO entre instâncias;
   // só o material é por unidade, para dano/flicker não vazarem entre os bichos)

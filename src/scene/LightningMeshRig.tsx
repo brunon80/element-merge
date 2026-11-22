@@ -22,7 +22,7 @@ import {
   SPARK_VERT,
 } from './LightningRig';
 import { makeArcMaterial } from './lightningShaders';
-import { readModel } from './modelPreload';
+import { readModel, useRetainModel } from './modelPreload';
 import { TEAM_TINT } from './stoneShaders';
 import { SummonReveal, SummonSigil } from './SummonFX';
 
@@ -272,6 +272,7 @@ export function LightningRig(props: LightningRigProps) {
 /** malha pura da forma — suspensa pelo `readModel` (o dispatcher amarra o Suspense) */
 function RayMeshRig({ seed, unitId, emberScale = 1, demoAttackSeq }: LightningRigProps) {
   const { scene } = readModel(RAY_URL);
+  useRetainModel(RAY_URL); // segura a malha no orçamento LRU enquanto o figurino está montado
 
   // a malha + a textura da fonte (o geometry é COMPARTILHADO entre instâncias;
   // só o material é por unidade, para dano/charge não vazarem entre os bichos)

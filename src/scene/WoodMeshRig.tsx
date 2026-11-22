@@ -11,7 +11,7 @@ import type { MonsterLevel } from '../game/types';
 import { circleTexture, getGeometry, weldDispNormals } from './assets';
 import { NOISE_GLSL } from './flameShaders';
 import { BURST_CAP, makeSparkGeo, makeStarburstGeo, SPARK_FRAG } from './LightningRig';
-import { readModel } from './modelPreload';
+import { readModel, useRetainModel } from './modelPreload';
 import { TEAM_TINT } from './stoneShaders';
 import { SummonReveal, SummonSigil } from './SummonFX';
 import {
@@ -298,6 +298,7 @@ export function WoodRig(props: WoodRigProps) {
 /** malha pura da forma — suspensa pelo `readModel` (o dispatcher amarra o Suspense) */
 function TreeMeshRig({ seed, unitId, embers, emberScale = 1, demoAttackSeq, smoke }: WoodRigProps) {
   const { scene } = readModel(TREE_URL);
+  useRetainModel(TREE_URL); // segura a malha no orçamento LRU enquanto o figurino está montado
 
   // a malha + a textura da fonte (o geometry é COMPARTILHADO entre instâncias;
   // só o material é por unidade, para dano/charge não vazarem entre os bichos)

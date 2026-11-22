@@ -20,7 +20,7 @@ import {
   type IceRigProps,
 } from './IceRig';
 import { BURST_CAP, makeSparkGeo, makeStarburstGeo, SPARK_FRAG } from './LightningRig';
-import { readModel } from './modelPreload';
+import { readModel, useRetainModel } from './modelPreload';
 import { SummonReveal, SummonSigil } from './SummonFX';
 
 /**
@@ -311,6 +311,7 @@ export function IceRig(props: IceRigProps) {
 /** malha pura da forma — suspensa pelo `readModel` (o dispatcher amarra o Suspense) */
 function IceMeshRig({ seed, unitId, embers, emberScale = 1, demoAttackSeq, smoke }: IceRigProps) {
   const { scene } = readModel(ICE_URL);
+  useRetainModel(ICE_URL); // segura a malha no orçamento LRU enquanto o figurino está montado
 
   // a malha + a textura da fonte (o geometry é COMPARTILHADO entre instâncias;
   // só o material é por unidade, para dano/charge não vazarem entre os bichos)

@@ -11,7 +11,7 @@ import type { MonsterLevel } from '../game/types';
 import { circleTexture, getGeometry, weldDispNormals } from './assets';
 import { NOISE_GLSL } from './flameShaders';
 import { BURST_CAP, makeSparkGeo, makeStarburstGeo, SPARK_FRAG } from './LightningRig';
-import { readModel } from './modelPreload';
+import { readModel, useRetainModel } from './modelPreload';
 import { SummonReveal, SummonSigil } from './SummonFX';
 import {
   attackPose,
@@ -362,6 +362,7 @@ export function VaporRig(props: VaporRigProps) {
 /** malha pura da forma — suspensa pelo `readModel` (o dispatcher amarra o Suspense) */
 function VaporMeshRig({ seed, unitId, embers, emberScale = 1, demoAttackSeq, smoke }: VaporRigProps) {
   const { scene } = readModel(STEAM_URL);
+  useRetainModel(STEAM_URL); // segura a malha no orçamento LRU enquanto o figurino está montado
 
   // a malha + a textura da fonte (o geometry é COMPARTILHADO entre instâncias;
   // só o material é por unidade, para dano/carga não vazarem entre os bichos)

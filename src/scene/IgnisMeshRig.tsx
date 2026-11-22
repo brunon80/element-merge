@@ -11,7 +11,7 @@ import type { MonsterLevel } from '../game/types';
 import { circleTexture, weldDispNormals } from './assets';
 import { attackPose, ROLE_LOOK, type FlameRigProps } from './FlameRig';
 import { makeEmberParticles, NOISE_GLSL } from './flameShaders';
-import { readModel } from './modelPreload';
+import { readModel, useRetainModel } from './modelPreload';
 import { SummonReveal, SummonSigil } from './SummonFX';
 
 /**
@@ -293,6 +293,7 @@ function FireMeshRig({
 }: FlameRigProps) {
   const url = fireUrlFor(level);
   const { scene } = readModel(url);
+  useRetainModel(url); // segura a malha no orçamento LRU enquanto o figurino está montado
 
   // a malha + a textura da fonte (o geometry é COMPARTILHADO entre instâncias;
   // só o material é por unidade, para dano/flicker não vazarem entre os bichos)

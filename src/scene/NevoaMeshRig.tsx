@@ -11,7 +11,7 @@ import type { MonsterLevel } from '../game/types';
 import { circleTexture, weldDispNormals } from './assets';
 import { NOISE_GLSL } from './flameShaders';
 import { makeStarburstGeo, makeSparkGeo, SPARK_FRAG } from './LightningRig';
-import { readModel } from './modelPreload';
+import { readModel, useRetainModel } from './modelPreload';
 import { SummonReveal, SummonSigil } from './SummonFX';
 import { makeMoteGeo } from './NevoaRig';
 import {
@@ -205,6 +205,7 @@ export function NevoaRig(props: NevoaRigProps) {
 /** malha pura da forma — suspensa pelo `readModel` (o dispatcher amarra o Suspense) */
 function NevoaMeshRig({ seed, unitId, embers, emberScale = 1, demoAttackSeq }: NevoaRigProps) {
   const { scene } = readModel(HAZE_URL);
+  useRetainModel(HAZE_URL); // segura a malha no orçamento LRU enquanto o figurino está montado
 
   // a malha + a textura da fonte (o geometry é COMPARTILHADO entre instâncias;
   // só o material é por unidade, para dano/carga não vazarem entre os bichos)

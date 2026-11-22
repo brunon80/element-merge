@@ -21,7 +21,7 @@ import {
   WATER_WINDUP,
   type WaterRigProps,
 } from './WaterRig';
-import { readModel } from './modelPreload';
+import { readModel, useRetainModel } from './modelPreload';
 import { SummonReveal, SummonSigil } from './SummonFX';
 
 /**
@@ -281,6 +281,7 @@ function WaterMeshRig({
   const level = clampLevel(levelProp);
   const url = waterUrlFor(level);
   const { scene } = readModel(url);
+  useRetainModel(url); // segura a malha no orçamento LRU enquanto o figurino está montado
 
   // a malha + a textura da fonte (geometry COMPARTILHADO entre instâncias;
   // material e esqueleto são por unidade)

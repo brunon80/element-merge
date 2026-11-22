@@ -20,7 +20,7 @@ import {
   type MagmaRigProps,
 } from './MagmaRig';
 import { BURST_CAP, makeSparkGeo, makeStarburstGeo, SPARK_FRAG } from './LightningRig';
-import { readModel } from './modelPreload';
+import { readModel, useRetainModel } from './modelPreload';
 import { SummonReveal, SummonSigil } from './SummonFX';
 
 /**
@@ -316,6 +316,7 @@ export function MagmaRig(props: MagmaRigProps) {
 /** malha pura da forma — suspensa pelo `readModel` (o dispatcher amarra o Suspense) */
 function MagmaMeshRig({ seed, unitId, embers, emberScale = 1, demoAttackSeq, smoke }: MagmaRigProps) {
   const { scene } = readModel(LAVA_URL);
+  useRetainModel(LAVA_URL); // segura a malha no orçamento LRU enquanto o figurino está montado
 
   // a malha + a textura da fonte (o geometry é COMPARTILHADO entre instâncias;
   // só o material é por unidade, para dano/charge não vazarem entre os bichos)
