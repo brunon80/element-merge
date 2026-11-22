@@ -193,7 +193,7 @@ describe('deploy: o cache do SW é isolado por local de instalação', () => {
   test('main (raiz) e preview dev (/dev/) têm caches diferentes e o activate purga só a própria família', () => {
     expect(SwSource).toContain('const SITE_DIR =');
     expect(SwSource).toContain('new URL(\'./\', self.location)');
-    expect(SwSource).toContain('ebma-${SITE_DIR}-v6');
+    expect(SwSource).toMatch(/ebma-\$\{SITE_DIR\}-v\d+/);
     // caches são compartilhados por ORIGEM: com produção e preview no mesmo
     // domínio, o activate não pode apagar o cache do outro mundo
     expect(SwSource).toContain('k.startsWith(`ebma-${SITE_DIR}-`)');

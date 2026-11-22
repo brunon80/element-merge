@@ -17,6 +17,7 @@
     <script type="module">
       import * as THREE from 'three';
       import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+      import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 
       const src = new URLSearchParams(location.search).get('src') || './src/models/water/water_model_lvl1.glb';
       const canvas = document.getElementById('c');
@@ -32,6 +33,10 @@
         { name: 'lado +X', pos: [2.6, 0.15, 0] },
       ];
       const loader = new GLTFLoader();
+      // os GLBs da linha trazem texturas Basis (KHR_texture_basisu) — sem o
+      // transcoder o loader não decora a malha (ela vem preta/muda)
+      const ktx2 = new KTX2Loader().setTranscoderPath('/element-merge/basis/').detectSupport(renderer);
+      loader.setKTX2Loader(ktx2);
       loader.load(src, (gltf) => {
         const root = gltf.scene;
         root.traverse((o) => {

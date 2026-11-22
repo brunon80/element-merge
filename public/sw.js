@@ -34,7 +34,11 @@ const SITE_DIR =
 // no git). Os aparelhos guardaram essa casca velha — sem bump, o cache teimoso
 // do iPhone continuaria servindo o shell sem o modo de desempenho mesmo depois
 // do deploy corrigido.
-const CACHE = `ebma-${SITE_DIR}-v6`; // purga por diretório, não por origem
+// 22/nov (5º bump): os GLBs da linha "modelos 3D" viraram Basis/KTX2 (os PNGs
+// crus estouravam a memória do celular). Os hashes novos cuidam das URLs novas,
+// mas o cache velho guarda as malhas PNG antigas para sempre — o purge do
+// activate é quem devolve esse gigabyte ao aparelho.
+const CACHE = `ebma-${SITE_DIR}-v7`; // purga por diretório, não por origem
 
 self.addEventListener('install', () => self.skipWaiting());
 

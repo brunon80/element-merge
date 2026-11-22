@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { unlockAudio } from '../audio/core';
 import { Bestiary } from '../components/Bestiary';
 import { BattleControls } from '../components/BattleControls';
@@ -21,6 +21,8 @@ import { useGameDriver } from '../hooks/useGameDriver';
 import { useMusicTrack } from '../hooks/useMusicTrack';
 import { CAMERA_POS } from '../game/board';
 import { AdaptiveFog } from '../scene/AdaptiveFog';
+import { configureKTX2Support } from '../scene/ktx2';
+import { clearModelCache } from '../scene/modelPreload';
 import { EcoHeartbeat } from '../scene/EcoHeartbeat';
 import { BestiaryStage } from '../scene/BestiaryStage';
 import { ARENA_BG, BloomGate } from '../scene/BloomGate';
@@ -46,6 +48,20 @@ export function App() {
   const activeArenaScene = useGameStore((s) => s.activeArenaScene);
   const ecoActive = useGameStore((s) => s.ecoActive);
   const seed = useMemo(() => Math.floor(Math.random() * 1e9), []);
+  // 🔁 época do contexto WebGL: o `key` do canvas sobe a cada perda de
+  // contexto (ver `onCreated` abaixo) — trocar o key desmonta o canvas morto
+  // e o remonta com um contexto NOVO, sem recarregar a página
+  const [glEpoch, setGlEpoch] = useState(0);
+  // cinto de segurança do celular (a lição do OOM): se o navegador MORGER o
+  // contexto WebGL do canvas (falta de memória/VRAM, troca de aba no iOS,
+  // driver cochilando), o three NÃO se recupera sozinho — a tela fica preta
+  // para sempre. No `onCreated` abaixo: avisa, joga o jogo no modo econômico,
+  // fecha a enciclopédia (o palco dela morre junto), deita o cache de malhas
+  // inteiro (a VRAM daquela época já era) e remonta o canvas pelo `key`. O
+  // jogo continua na mesma aba, sem recarregar e sem perder o save.
+  // `preventDefault` é o pedido de RESTAURAÇÃO: sem ele o navegador entende
+  // "não preciso devolver o contexto nunca". O evento NÃO BOLHA — por isso a
+  // escuta é no próprio canvas (dado pelo `onCreated`), nunca num ancestral.
   const sceneBackground =
     activeArenaScene === 'forest'
       ? FOREST_BG
@@ -65,11 +81,39 @@ export function App() {
     <div className="app-shell" data-screen={screen} data-eco={ecoActive ? 'on' : 'off'}>
       <GLBoundary>
         <Canvas
+          key={`gl-${glEpoch}`}
           shadows
           dpr={ecoActive ? (inGame ? [1, 1.25] : [1, 1]) : [1, 2]}
           frameloop={ecoActive ? 'demand' : 'always'}
           camera={{ position: CAMERA_POS, fov: 42 }}
           onPointerMissed={() => selectUnit(null)}
+          onCreated={({ gl }) => {
+            // KTX2: escolhe o alvo do transcode (ASTC/ETC2/BC7) pelas extensões
+            // DESTE contexto — é o único detectSupport do jogo (mesmo aparelho,
+            // mesma GPU: os palcos da enciclopédia e da prévia compartilham o
+            // transcoder singleton com o mesmo alvo)
+            configureKTX2Support(gl);
+            // cinto do OOM (ver o comentário no efeito do glEpoch): a escuta
+            // mora no canvas porque `webglcontextlost` não bolha
+            const canvas = gl.domElement;
+            canvas.addEventListener(
+              'webglcontextlost',
+              (ev) => {
+                ev.preventDefault();
+                console.warn('[gl] contexto WebGL perdido — remontando em econômico');
+                const store = useGameStore.getState();
+                store.setPerfMode('eco');
+                store.setBestiary(false); // o palco da enciclopédia morreu junto
+                clearModelCache();
+                store.pushToast(
+                  'info',
+                  'A GPU desligou por falta de memória. O jogo voltou no modo econômico — feche outras abas para jogar melhor.',
+                );
+                setGlEpoch((n) => n + 1);
+              },
+              { once: true },
+            );
+          }}
         >
           {/* fog adaptivo (ver scene/AdaptiveFog.tsx): começa sempre logo após
               a última linha do tabuleiro — QUALQUER fase/janela/zoom mantém a
