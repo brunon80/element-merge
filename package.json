@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "assets:basis": "node scripts/sync-basis.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.3",
@@ -20,6 +21,7 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
